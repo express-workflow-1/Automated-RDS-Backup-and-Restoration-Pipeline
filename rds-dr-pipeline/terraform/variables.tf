@@ -71,6 +71,6 @@ variable "db_allocated_storage" {
 }
 
 variable "notification_email" {
-  description = "Email for SNS alerts"
+  description = "Email for AWS SNS alerts"
   type        = string
 }
