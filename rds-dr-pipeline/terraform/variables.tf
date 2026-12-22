@@ -47,13 +47,13 @@ variable "db_name" {
 }
 
 variable "db_username" {
-  description = "Master username for RDS"
+  description = "Master username for RDS DB"
   type        = string
-  default     = "postgres"
+  sensitive   = true
 }
 
 variable "db_password" {
-  description = "Master password for RDS"
+  description = "Master password for RDS DB"
   type        = string
   sensitive   = true
 }
@@ -73,5 +73,4 @@ variable "db_allocated_storage" {
 variable "notification_email" {
   description = "Email for SNS alerts"
   type        = string
-  default     = "computelogic01@gmail.com"
 }

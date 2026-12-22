@@ -11,7 +11,7 @@ resource "aws_lambda_function" "create_snapshot" {
   runtime       = "python3.12"
   timeout       = 60
 
-  filename         = "${path.module}/../lambda/create_snapshot/function.zip"
+  filename = "${path.module}/../lambda/create_snapshot/function.zip"
   #source_code_hash = filebase64sha256("${path.module}/../lambda/create_snapshot/function.zip")
   source_code_hash = data.archive_file.create_snapshot_zip.output_base64sha256
 
