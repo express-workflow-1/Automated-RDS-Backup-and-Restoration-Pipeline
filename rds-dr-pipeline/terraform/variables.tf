@@ -43,7 +43,7 @@ variable "private_subnet_2_cidr" {
 variable "db_name" {
   description = "Initial database name"
   type        = string
-  default     = "pipeline-db"
+  default     = "pipelinedb"
 }
 
 variable "db_username" {
