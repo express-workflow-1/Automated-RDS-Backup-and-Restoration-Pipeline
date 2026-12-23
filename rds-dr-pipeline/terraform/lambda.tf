@@ -20,6 +20,11 @@ resource "aws_lambda_function" "create_snapshot" {
   filename         = data.archive_file.create_snapshot_zip.output_path
   source_code_hash = data.archive_file.create_snapshot_zip.output_base64sha256
 
+  depends_on = [
+    aws_cloudwatch_log_group.create_snapshot_logs,
+    aws_iam_role_policy_attachment.lambda_rds_attach,
+  ]
+
   environment {
     variables = {
       DB_INSTANCE_IDENTIFIER = aws_db_instance.postgres.identifier

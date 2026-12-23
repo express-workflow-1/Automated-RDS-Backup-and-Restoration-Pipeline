@@ -3,7 +3,8 @@ output "vpc_id" {
 }
 
 output "rds_instance_id" {
-  value = aws_db_instance.postgres.id
+  description = "Stable RDS DB instance identifier"
+  value       = aws_db_instance.postgres.identifier
 }
 
 output "rds_endpoint" {
