@@ -1,3 +1,7 @@
+data "aws_caller_identity" "current" {}
+
+data "aws_partition" "current" {}
+
 resource "aws_iam_role" "lambda_exec_role" {
   name = "${var.project_name}-lambda-exec-role"
 
@@ -24,16 +28,22 @@ resource "aws_iam_policy" "lambda_rds_policy" {
       {
         Effect = "Allow"
         Action = [
-          "rds:CreateDBSnapshot",
-          "rds:DescribeDBSnapshots",
-          "rds:RestoreDBInstanceFromDBSnapshot",
-          "rds:DeleteDBInstance",
           "rds:DescribeDBInstances",
-          "rds:AddTagsToResource",
-          "rds:ListTagsForResource"
+          "rds:DescribeDBSnapshots"
         ]
         Resource = "*"
-        ## Scope the resource to a specific aws service and limit broad resource access.
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "rds:CreateDBSnapshot",
+          "rds:DeleteDBSnapshot",
+          "rds:AddTagsToResource"
+        ]
+        Resource = [
+          aws_db_instance.postgres.arn,
+          "arn:${data.aws_partition.current.partition}:rds:${var.aws_region}:${data.aws_caller_identity.current.account_id}:snapshot:${aws_db_instance.postgres.identifier}-snapshot-*"
+        ]
       },
       {
         Effect = "Allow"
@@ -43,14 +53,17 @@ resource "aws_iam_policy" "lambda_rds_policy" {
         Resource = aws_sns_topic.alerts.arn
       },
       {
+        Effect   = "Allow"
+        Action   = "logs:CreateLogGroup"
+        Resource = "arn:${data.aws_partition.current.partition}:logs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:log-group:/aws/lambda/${var.project_name}-create-snapshot"
+      },
+      {
         Effect = "Allow"
         Action = [
-          "logs:CreateLogGroup",
           "logs:CreateLogStream",
           "logs:PutLogEvents"
         ]
-        Resource = "*"
-        ## Scope the resource to a specific aws service and limit broad resource access.
+        Resource = "arn:${data.aws_partition.current.partition}:logs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:log-group:/aws/lambda/${var.project_name}-create-snapshot:log-stream:*"
       }
     ]
   })

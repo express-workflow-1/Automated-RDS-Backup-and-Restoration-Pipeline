@@ -48,6 +48,10 @@ terraform.rc
 *.env
 !.env.example
 
+# Python build artifacts
+__pycache__/
+*.py[cod]
+
 # macOS metadata
 .DS_Store
 ._*
