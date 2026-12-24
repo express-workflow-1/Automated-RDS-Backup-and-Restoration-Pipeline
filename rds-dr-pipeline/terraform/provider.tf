@@ -23,7 +23,7 @@ provider "aws" {
     tags = {
       Environment = "non-production"
       ManagedBy   = "Terraform"
-      Project     = "dr-backup-pipeline"
+      Project     = "Disaster-Recovery-Backup-Pipeline"
     }
   }
 }

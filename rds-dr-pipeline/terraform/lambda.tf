@@ -14,7 +14,7 @@ resource "aws_lambda_function" "create_snapshot" {
   function_name = "${var.project_name}-create-snapshot"
   role          = aws_iam_role.lambda_exec_role.arn
   handler       = "lambda_function.lambda_handler"
-  runtime       = "python3.12"
+  runtime       = "python3.13"
   timeout       = 60
 
   filename         = data.archive_file.create_snapshot_zip.output_path

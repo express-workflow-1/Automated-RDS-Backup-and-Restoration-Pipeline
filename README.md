@@ -230,3 +230,18 @@ aws ssm get-parameter \
 ```
 
 Access should be limited through IAM and AWS KMS permissions. The password should not be printed in logs or shell history when operationally avoidable.
+
+### Create the First Manual Snapshot Immediately
+
+The EventBridge `rate(1 day)` rule starts counting after deployment and does not create the first manual snapshot immediately. Invoke the Lambda manually to create the initial snapshot:
+
+```bash
+aws lambda invoke \
+  --function-name rds-dr-pipeline-create-snapshot \
+  --payload '{}' \
+  out.json
+
+cat out.json
+```
+
+The Lambda creates the snapshot only when RDS is in the `available` state. If RDS is unavailable or in a transient state, the invocation reports failure through CloudWatch and SNS.
