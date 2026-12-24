@@ -87,7 +87,7 @@ The project uses the following AWS services:
 
 1. Terraform provisions the private RDS database, networking, Parameter Store credential, SNS topic, Lambda function, EventBridge rule, IAM policy, and CloudWatch alarm.
 2. Terraform generates an ephemeral random RDS master password and writes it as a write-only value to RDS and AWS Systems Manager Parameter Store `SecureString`.
-3. Invoke the Lambda manually once after RDS reaches `available` to create the initial snapshot and establish Lambda invocation metrics.
+3. Follow [Create the First Manual Snapshot Immediately](#create-the-first-manual-snapshot-immediately) and invoke the Lambda manually once after RDS reaches `available`. This creates the initial snapshot and establishes Lambda invocation metrics.
 4. EventBridge invokes the Lambda function on the defined 24-hour schedule.
 5. Lambda verifies that RDS is available and creates a tagged manual snapshot.
 6. Lambda removes available project-created manual snapshots older than the configured 7-day retention period and sends a deletion notice when it removes snapshots.
