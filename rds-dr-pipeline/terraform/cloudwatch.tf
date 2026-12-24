@@ -3,6 +3,29 @@ resource "aws_cloudwatch_log_group" "create_snapshot_logs" {
   retention_in_days = 7
 }
 
+resource "aws_cloudwatch_metric_alarm" "snapshot_lambda_not_invoked" {
+  alarm_name          = "${var.project_name}-snapshot-lambda-not-invoked"
+  alarm_description   = "Alarm when the scheduled snapshot Lambda receives no invocations within 24 hours"
+  comparison_operator = "LessThanThreshold"
+  evaluation_periods  = 1
+  metric_name         = "Invocations"
+  namespace           = "AWS/Lambda"
+  period              = 86400
+  statistic           = "Sum"
+  threshold           = 1
+  treat_missing_data  = "breaching"
+
+  dimensions = {
+    FunctionName = aws_lambda_function.create_snapshot.function_name
+  }
+
+  alarm_actions = [aws_sns_topic.alerts.arn]
+
+  tags = {
+    Name = "${var.project_name}-snapshot-lambda-not-invoked"
+  }
+}
+
 resource "aws_cloudwatch_metric_alarm" "snapshot_lambda_errors" {
   alarm_name          = "${var.project_name}-snapshot-lambda-errors"
   alarm_description   = "Alarm when snapshot Lambda records errors"

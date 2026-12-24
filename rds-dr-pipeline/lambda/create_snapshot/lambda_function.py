@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import os
 import boto3
@@ -9,6 +9,7 @@ sns = boto3.client("sns")
 
 DB_INSTANCE_IDENTIFIER = os.environ["DB_INSTANCE_IDENTIFIER"]
 SNS_TOPIC_ARN = os.environ["SNS_TOPIC_ARN"]
+SNAPSHOT_RETENTION_DAYS = int(os.environ.get("SNAPSHOT_RETENTION_DAYS", "7"))
 
 TRANSIENT_DB_STATES = {
     "backing-up",
@@ -34,6 +35,36 @@ def publish_sns(subject: str, message: str) -> None:
         }))
 
 
+def delete_expired_snapshots(started_at: datetime) -> list[str]:
+    cutoff = started_at - timedelta(days=SNAPSHOT_RETENTION_DAYS)
+    deleted_ids = []
+    paginator = rds.get_paginator("describe_db_snapshots")
+
+    for page in paginator.paginate(
+        DBInstanceIdentifier=DB_INSTANCE_IDENTIFIER,
+        SnapshotType="manual",
+    ):
+        for snapshot in page.get("DBSnapshots", []):
+            snapshot_id = snapshot["DBSnapshotIdentifier"]
+            created_at = snapshot.get("SnapshotCreateTime")
+            status = snapshot.get("Status")
+
+            if status != "available" or created_at is None:
+                continue
+
+            if created_at.tzinfo is None:
+                created_at = created_at.replace(tzinfo=timezone.utc)
+
+            if (
+                snapshot_id.startswith(f"{DB_INSTANCE_IDENTIFIER}-snapshot-")
+                and created_at < cutoff
+            ):
+                rds.delete_db_snapshot(DBSnapshotIdentifier=snapshot_id)
+                deleted_ids.append(snapshot_id)
+
+    return deleted_ids
+
+
 def lambda_handler(event, context):
     started_at = datetime.now(timezone.utc)
     timestamp = started_at.strftime("%Y-%m-%d-%H-%M-%S")
@@ -53,23 +84,10 @@ def lambda_handler(event, context):
         region = os.environ.get("AWS_REGION", "unknown")
 
         if db_status in TRANSIENT_DB_STATES:
-            message = (
+            raise RuntimeError(
                 f"Skipped snapshot '{snapshot_id}' for '{DB_INSTANCE_IDENTIFIER}': "
                 f"instance is currently in '{db_status}' state."
             )
-            print(json.dumps({
-                "message": message,
-                "db_instance": DB_INSTANCE_IDENTIFIER,
-                "db_status": db_status,
-                "snapshot_id": snapshot_id,
-            }))
-            return {
-                "statusCode": 200,
-                "body": json.dumps({
-                    "message": message,
-                    "db_status": db_status,
-                }),
-            }
 
         if db_status != "available":
             raise RuntimeError(
@@ -106,6 +124,8 @@ def lambda_handler(event, context):
             f"aws rds describe-db-snapshots --db-snapshot-identifier {snapshot_id}."
         )
 
+        deleted_snapshot_ids = delete_expired_snapshots(started_at)
+
         print(json.dumps({
             "message": "Snapshot creation started successfully",
             "snapshot_id": snapshot_id,
@@ -114,6 +134,7 @@ def lambda_handler(event, context):
             "engine": engine,
             "region": region,
             "initiated_at_utc": started_at.isoformat(),
+            "deleted_snapshot_ids": deleted_snapshot_ids,
         }))
         publish_sns("RDS Backup Started", started_message)
 
@@ -130,10 +151,12 @@ def lambda_handler(event, context):
             f"Snapshot creation failed for {DB_INSTANCE_IDENTIFIER} "
             f"(snapshot_id={snapshot_id}): {exc}"
         )
-        print(error_message)
+        print(json.dumps({
+            "message": "Snapshot backup failed",
+            "snapshot_id": snapshot_id,
+            "db_instance": DB_INSTANCE_IDENTIFIER,
+            "error": str(exc),
+        }))
         publish_sns("RDS Backup Failed", error_message)
 
-        return {
-            "statusCode": 500,
-            "body": json.dumps({"message": error_message}),
-        }
+        raise

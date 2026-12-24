@@ -6,7 +6,7 @@ This project demonstrates how to build a lightweight disaster recovery and backu
 
 The goal was not just to create backups, but to prove that backups can be restored, monitored, and validated in a way that reflects real operational thinking.
 
-The solution includes automated RDS snapshot creation, scheduled execution with EventBridge, failure alerting with CloudWatch and SNS, and restore validation by creating a temporary PostgreSQL instance from a snapshot.
+The solution includes automated RDS snapshot creation and retention cleanup, scheduled execution with EventBridge, failure alerting with CloudWatch and SNS, encrypted database credentials, and restore validation by creating a temporary PostgreSQL instance from a snapshot.
 
 ## Objectives
 
@@ -17,11 +17,60 @@ The solution includes automated RDS snapshot creation, scheduled execution with 
 - Validate recoverability by restoring the latest snapshot to a temporary database
 - Control cost by deleting temporary restore infrastructure after validation
 - Provision the environment with Terraform
+- Encrypt RDS storage and database credentials
+- Enforce snapshot retention without leaving old manual snapshots indefinitely
+- Scope IAM permissions to project RDS, SNS, and CloudWatch resources
+- Package Lambda deployment artifacts without generated cache or archive files
 
 ## Architecture Diagram
 
-![alt text](image-1.png)
-This architecture shows how Terraform provisions the AWS resources, EventBridge schedules the backup workflow, Lambda creates manual RDS snapshots, CloudWatch monitors execution, SNS sends failure alerts, and restore validation is performed using a temporary PostgreSQL instance before cleanup.
+```mermaid
+flowchart LR
+    Admin[Database Administrator]
+    TF[Terraform]
+
+    subgraph AWS[AWS Account]
+        subgraph VPC[VPC]
+            subgraph PrivateSubnets[Private Subnets]
+                RDS[(Amazon RDS PostgreSQL)]
+                Restore[(Temporary Restore-Test RDS)]
+            end
+        end
+
+        EB[Amazon EventBridge]
+        Lambda[AWS Lambda Snapshot Function]
+        IAM[IAM Execution Role]
+        CW[Amazon CloudWatch Logs and Alarm]
+        SNS[Amazon SNS Email Topic]
+        SSM[AWS Systems Manager Parameter Store]
+        Snapshots[(Manual RDS Snapshots)]
+    end
+
+    TF -->|Provision resources| VPC
+    TF -->|Provision resources| RDS
+    TF -->|Create SecureString| SSM
+    TF -->|Deploy| Lambda
+
+    Admin -->|Retrieve with authorized IAM access| SSM
+    SSM -->|Ephemeral password during deployment| RDS
+
+    EB -->|rate: 1 day| Lambda
+    Lambda -->|Assume role| IAM
+    IAM -->|Scoped RDS access| RDS
+    Lambda -->|Check state and create snapshot| RDS
+    RDS -->|Manual snapshots| Snapshots
+    Lambda -->|Delete snapshots older than retention| Snapshots
+    Lambda -->|Logs and invocation errors| CW
+    Lambda -->|Success and failure notifications| SNS
+    CW -->|Alarm notification| SNS
+    SNS -->|Email| Admin
+
+    Admin -->|Restore snapshot for validation| Snapshots
+    Snapshots -->|Create test instance| Restore
+    Admin -->|Verify and delete| Restore
+```
+
+This architecture shows Terraform provisioning the private RDS database and supporting AWS resources, EventBridge triggering the Lambda snapshot workflow on schedule, Lambda checking RDS state and managing snapshots, and CloudWatch/SNS reporting failures. Parameter Store stores the encrypted RDS master password, while database administration and snapshot restore validation are performed separately by authorized operators.
 
 The project uses the following AWS services:
 
@@ -36,13 +85,15 @@ The project uses the following AWS services:
 
 ## Workflow
 
-1. Terraform provisions the networking, RDS instance, SNS topic, Lambda function, EventBridge rule, and CloudWatch alarm.
-2. EventBridge triggers the Lambda function on a schedule.
-3. Lambda creates a manual snapshot of the RDS database.
-4. CloudWatch captures logs and monitors Lambda errors.
-5. SNS sends an email notification when the CloudWatch alarm enters the ALARM state.
-6. A restore validation test is performed by restoring a snapshot into a temporary PostgreSQL instance.
-7. The temporary restore-test database is deleted after validation to reduce cost.
+1. Terraform provisions the private RDS database, networking, Parameter Store credential, SNS topic, Lambda function, EventBridge rule, IAM policy, and CloudWatch alarm.
+2. Terraform generates an ephemeral random RDS master password and writes it as a write-only value to RDS and AWS Systems Manager Parameter Store `SecureString`.
+3. EventBridge invokes the Lambda function on a defined schedule.
+4. Lambda verifies that RDS is available and creates a tagged manual snapshot.
+5. Lambda removes available manual snapshots older than the configured retention period.
+6. CloudWatch captures structured execution logs and monitors both Lambda `Errors` and missing invocations over a 24-hour period.
+7. SNS sends success, failure, and alarm notifications by email.
+8. A restore validation test creates a temporary PostgreSQL instance from a snapshot and verifies that it reaches `Available`.
+9. The temporary restore-test database is deleted after validation to reduce cost.
 
 ## Tools and Services Used
 
@@ -52,6 +103,8 @@ The project uses the following AWS services:
 - Amazon EventBridge
 - Amazon CloudWatch
 - Amazon SNS
+- AWS Systems Manager Parameter Store
+- AWS IAM
 - VPC, subnets, route tables, and security groups
 
 ## Project Phases
@@ -129,15 +182,48 @@ Each phase includes its own screenshot evidence folder for easier review.
 ## Cleanup
 
 To avoid unnecessary cost:
-- the restore-test database should be deleted after validation
-- snapshots should be reviewed and cleaned up as needed
-- Terraform resources should be destroyed when the demo environment is no longer needed
+- The restore-test database should be deleted after validation.
+- The Lambda automatically deletes available manual snapshots older than `snapshot_retention_days`.
+- Terraform resources, including the RDS instance and Parameter Store credential, should be destroyed when the demo environment is no longer needed.
+
+## Implemented Enhancements
+
+- RDS storage is encrypted with AWS-managed encryption.
+- The database remains private in private subnets and is not publicly accessible.
+- A generated ephemeral master password is delivered to RDS using write-only arguments.
+- The same password is stored as an encrypted Parameter Store `SecureString` at `/rds-dr-pipeline/rds/master-password`.
+- IAM permissions are scoped to the project RDS instance and snapshot ARN pattern where AWS supports resource-level permissions.
+- CloudWatch log permissions are scoped to the project Lambda log group and streams.
+- Separate alarms detect Lambda execution failures and scheduled runs with fewer than one invocation in 24 hours.
+- Lambda packaging produces a dedicated `.build/create_snapshot.zip` archive and excludes Python caches and old zip files.
+- Lambda explicitly depends on the CloudWatch log group and IAM policy attachment.
+- Manual snapshot retention is configurable through `snapshot_retention_days`.
+- Transient RDS states and application failures re-raise so CloudWatch records Lambda errors.
+- SNS publishes backup status and failure notifications.
+- `rds_instance_id` exposes the stable RDS identifier instead of the provider resource ID.
+- The Terraform AWS and Archive providers are explicitly declared.
 
 ## Future Improvements
 
-- Automate restore validation with Lambda or Step Functions
-- Add snapshot retention cleanup logic
-- Add cross-region backup replication
-- Add a more detailed operational runbook
-- Add architecture diagrams
-- Extend validation to include database connectivity checks
+- Automate restore validation with Lambda or Step Functions.
+- Add database connectivity and data-integrity checks after restore.
+- Add cross-region snapshot copy or replication.
+- Add customer-managed KMS keys and key rotation policies.
+- Rotate database credentials and automate password consumers.
+- Add a private database administration tunnel or VPN workflow.
+- Add Multi-AZ deployment for higher availability in production.
+- Replace manual snapshots with retention-aware lifecycle operations where appropriate.
+
+## Database Credential Retrieval
+
+After deployment, an authorized database administrator can retrieve the master password with:
+
+```bash
+aws ssm get-parameter \
+  --name "/rds-dr-pipeline/rds/master-password" \
+  --with-decryption \
+  --query "Parameter.Value" \
+  --output text
+```
+
+Access should be limited through IAM and AWS KMS permissions. The password should not be printed in logs or shell history when operationally avoidable.

@@ -52,12 +52,6 @@ variable "db_username" {
   sensitive   = true
 }
 
-variable "db_password" {
-  description = "Master password for RDS DB"
-  type        = string
-  sensitive   = true
-}
-
 variable "db_instance_class" {
   description = "RDS instance size"
   type        = string
@@ -69,6 +63,18 @@ variable "db_allocated_storage" {
   type        = number
   default     = 20
 }
+
+variable "snapshot_retention_days" {
+  description = "Number of days to retain manual RDS snapshots"
+  type        = number
+  default     = 7
+
+  validation {
+    condition     = var.snapshot_retention_days >= 1
+    error_message = "snapshot_retention_days must be at least 1."
+  }
+}
+#Lambda now deletes only available, manual snapshots older than the retention period.
 
 variable "notification_email" {
   description = "Email for AWS SNS alerts"

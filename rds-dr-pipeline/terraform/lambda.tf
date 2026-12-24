@@ -27,8 +27,9 @@ resource "aws_lambda_function" "create_snapshot" {
 
   environment {
     variables = {
-      DB_INSTANCE_IDENTIFIER = aws_db_instance.postgres.identifier
-      SNS_TOPIC_ARN          = aws_sns_topic.alerts.arn
+      DB_INSTANCE_IDENTIFIER  = aws_db_instance.postgres.identifier
+      SNS_TOPIC_ARN           = aws_sns_topic.alerts.arn
+      SNAPSHOT_RETENTION_DAYS = tostring(var.snapshot_retention_days)
     }
   }
 
