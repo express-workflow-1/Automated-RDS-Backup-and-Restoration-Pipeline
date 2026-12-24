@@ -126,6 +126,14 @@ def lambda_handler(event, context):
 
         deleted_snapshot_ids = delete_expired_snapshots(started_at)
 
+        if deleted_snapshot_ids:
+            deletion_message = (
+                f"Expired manual RDS snapshots were deleted for "
+                f"'{DB_INSTANCE_IDENTIFIER}'.\n\nDeleted snapshots:\n"
+                + "\n".join(f"- {snapshot_id}" for snapshot_id in deleted_snapshot_ids)
+            )
+            publish_sns("RDS Snapshots Deleted", deletion_message)
+
         print(json.dumps({
             "message": "Snapshot creation started successfully",
             "snapshot_id": snapshot_id,

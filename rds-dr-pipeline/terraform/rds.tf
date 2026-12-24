@@ -43,6 +43,15 @@ resource "aws_db_instance" "postgres" {
   skip_final_snapshot = true
   deletion_protection = false
 
+  timeouts {
+    delete = "30m"
+  }
+
+  depends_on = [
+    aws_db_subnet_group.main,
+    aws_security_group.rds_sg,
+  ]
+
   tags = {
     Name = "${var.project_name}-postgres"
   }

@@ -95,9 +95,10 @@ resource "aws_db_subnet_group" "main" {
 }
 
 resource "aws_security_group" "rds_sg" {
-  name        = "${var.project_name}-rds-sg"
-  description = "Security group for RDS"
-  vpc_id      = aws_vpc.main.id
+  name                   = "${var.project_name}-rds-sg"
+  description            = "Security group for RDS"
+  vpc_id                 = aws_vpc.main.id
+  revoke_rules_on_delete = true
 
   ingress {
     description = "PostgreSQL access"

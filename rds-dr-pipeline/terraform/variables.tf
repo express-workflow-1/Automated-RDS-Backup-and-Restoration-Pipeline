@@ -68,14 +68,12 @@ variable "snapshot_retention_days" {
   description = "Number of days to retain manual RDS snapshots created by Lambda. Snapshots older than this will be deleted by the Lambda function."
   type        = number
   default     = 7
-  #default     = 1
 
   validation {
     condition     = var.snapshot_retention_days >= 1
     error_message = "snapshot_retention_days must be at least 1."
   }
 }
-#Lambda now deletes only available, manual snapshots older than the retention period.
 
 variable "notification_email" {
   description = "Email for AWS SNS alerts"

@@ -32,7 +32,7 @@ output "db_master_password_parameter_arn" {
 }
 
 output "snapshot_retention_days" {
-  description = "Configured retention period for Lambda-managed manual RDS snapshots"
+  description = "Configured day-based retention period for Lambda-managed manual RDS snapshots. Lambda will delete snapshots older than this value."
   value       = var.snapshot_retention_days
 }
 
