@@ -5,7 +5,7 @@ resource "aws_cloudwatch_log_group" "create_snapshot_logs" {
 
 resource "aws_cloudwatch_metric_alarm" "snapshot_lambda_not_invoked" {
   alarm_name          = "${var.project_name}-snapshot-lambda-not-invoked"
-  alarm_description   = "Alarm when the scheduled snapshot Lambda receives no invocations within 24 hours"
+  alarm_description   = "Alarm when the scheduled snapshot Lambda receives no invocations within 24 hours. Lambda is supposed to create a DB snapshot every 24 hours or based on the schedule defined in EventBridge."
   comparison_operator = "LessThanThreshold"
   evaluation_periods  = 1
   metric_name         = "Invocations"

@@ -65,9 +65,10 @@ variable "db_allocated_storage" {
 }
 
 variable "snapshot_retention_days" {
-  description = "Number of days to retain manual RDS snapshots"
+  description = "Number of days to retain manual RDS snapshots created by Lambda. Snapshots older than this will be deleted by the Lambda function."
   type        = number
   default     = 7
+  #default     = 1
 
   validation {
     condition     = var.snapshot_retention_days >= 1
