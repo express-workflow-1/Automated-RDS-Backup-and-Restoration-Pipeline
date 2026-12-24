@@ -87,13 +87,14 @@ The project uses the following AWS services:
 
 1. Terraform provisions the private RDS database, networking, Parameter Store credential, SNS topic, Lambda function, EventBridge rule, IAM policy, and CloudWatch alarm.
 2. Terraform generates an ephemeral random RDS master password and writes it as a write-only value to RDS and AWS Systems Manager Parameter Store `SecureString`.
-3. EventBridge invokes the Lambda function on a defined schedule.
-4. Lambda verifies that RDS is available and creates a tagged manual snapshot.
-5. Lambda removes available project-created manual snapshots older than the configured 7-day retention period and sends a deletion notice when it removes snapshots.
-6. CloudWatch captures structured execution logs and monitors both Lambda `Errors` and missing invocations over a 24-hour period.
-7. SNS sends snapshot started, snapshot deleted, failure, and CloudWatch alarm notifications by email.
-8. A restore validation test creates a temporary PostgreSQL instance from a snapshot and verifies that it reaches `Available`.
-9. The temporary restore-test database is deleted after validation to reduce cost.
+3. Invoke the Lambda manually once after RDS reaches `available` to create the initial snapshot and establish Lambda invocation metrics.
+4. EventBridge invokes the Lambda function on the defined 24-hour schedule.
+5. Lambda verifies that RDS is available and creates a tagged manual snapshot.
+6. Lambda removes available project-created manual snapshots older than the configured 7-day retention period and sends a deletion notice when it removes snapshots.
+7. CloudWatch captures structured execution logs and monitors both Lambda `Errors` and missing invocations over a 24-hour period.
+8. SNS sends snapshot started, snapshot deleted, failure, and CloudWatch alarm notifications by email.
+9. A restore validation test creates a temporary PostgreSQL instance from a snapshot and verifies that it reaches `Available`.
+10. The temporary restore-test database is deleted after validation to reduce cost.
 
 ## Tools and Services Used
 
@@ -233,7 +234,7 @@ Access should be limited through IAM and AWS KMS permissions. The password shoul
 
 ### Create the First Manual Snapshot Immediately
 
-The EventBridge `rate(1 day)` rule starts counting after deployment and does not create the first manual snapshot immediately. Invoke the Lambda manually to create the initial snapshot:
+The EventBridge `rate(1 day)` rule starts counting after deployment and does not create the first manual snapshot immediately. Invoke the Lambda manually after RDS becomes `available` to create the initial snapshot and establish invocation metrics:
 
 ```bash
 aws lambda invoke \

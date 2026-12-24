@@ -13,7 +13,7 @@ resource "aws_cloudwatch_metric_alarm" "snapshot_lambda_not_invoked" {
   period              = 86400
   statistic           = "Sum"
   threshold           = 1
-  treat_missing_data  = "breaching"
+  treat_missing_data  = "notBreaching"
 
   dimensions = {
     FunctionName = aws_lambda_function.create_snapshot.function_name
