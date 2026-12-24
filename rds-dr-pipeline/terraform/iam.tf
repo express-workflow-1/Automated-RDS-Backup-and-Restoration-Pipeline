@@ -53,11 +53,6 @@ resource "aws_iam_policy" "lambda_rds_policy" {
         Resource = aws_sns_topic.alerts.arn
       },
       {
-        Effect   = "Allow"
-        Action   = "logs:CreateLogGroup"
-        Resource = "arn:${data.aws_partition.current.partition}:logs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:log-group:/aws/lambda/${var.project_name}-create-snapshot"
-      },
-      {
         Effect = "Allow"
         Action = [
           "logs:CreateLogStream",

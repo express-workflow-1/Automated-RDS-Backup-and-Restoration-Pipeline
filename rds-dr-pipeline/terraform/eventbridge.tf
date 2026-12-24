@@ -1,6 +1,6 @@
 resource "aws_cloudwatch_event_rule" "snapshot_schedule" {
-  name        = "${var.project_name}-snapshot-schedule"
-  description = "Triggers Lambda to create RDS snapshot"
+  name                = "${var.project_name}-snapshot-schedule"
+  description         = "Triggers Lambda to create RDS snapshot"
   schedule_expression = "rate(1 day)"
   #schedule_expression = "rate(30 minutes)" # For real time testing only ⚠️
 }
