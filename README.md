@@ -238,7 +238,6 @@ The EventBridge `rate(1 day)` rule starts counting after deployment and does not
 ```bash
 aws lambda invoke \
   --function-name rds-dr-pipeline-create-snapshot \
-  --payload '{}' \
   out.json
 
 cat out.json
