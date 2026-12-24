@@ -89,9 +89,9 @@ The project uses the following AWS services:
 2. Terraform generates an ephemeral random RDS master password and writes it as a write-only value to RDS and AWS Systems Manager Parameter Store `SecureString`.
 3. EventBridge invokes the Lambda function on a defined schedule.
 4. Lambda verifies that RDS is available and creates a tagged manual snapshot.
-5. Lambda removes available manual snapshots older than the configured retention period.
+5. Lambda removes available project-created manual snapshots older than the configured 7-day retention period and sends a deletion notice when it removes snapshots.
 6. CloudWatch captures structured execution logs and monitors both Lambda `Errors` and missing invocations over a 24-hour period.
-7. SNS sends success, failure, and alarm notifications by email.
+7. SNS sends snapshot started, snapshot deleted, failure, and CloudWatch alarm notifications by email.
 8. A restore validation test creates a temporary PostgreSQL instance from a snapshot and verifies that it reaches `Available`.
 9. The temporary restore-test database is deleted after validation to reduce cost.
 
@@ -188,7 +188,7 @@ To avoid unnecessary cost:
 
 ## Implemented Enhancements
 
-- RDS storage is encrypted with AWS-managed encryption.
+- RDS storage is encrypted with AWS-managed encryption, and automated RDS backups are retained for 1 day.
 - The database remains private in private subnets and is not publicly accessible.
 - A generated ephemeral master password is delivered to RDS using write-only arguments.
 - The same password is stored as an encrypted Parameter Store `SecureString` at `/rds-dr-pipeline/rds/master-password`.
@@ -197,11 +197,14 @@ To avoid unnecessary cost:
 - Separate alarms detect Lambda execution failures and scheduled runs with fewer than one invocation in 24 hours.
 - Lambda packaging produces a dedicated `.build/create_snapshot.zip` archive and excludes Python caches and old zip files.
 - Lambda explicitly depends on the CloudWatch log group and IAM policy attachment.
-- Manual snapshot retention is configurable through `snapshot_retention_days`.
+- Manual snapshot retention is configurable through `snapshot_retention_days` and defaults to 7 days.
+- The Lambda sends a separate `RDS Snapshots Deleted` SNS notification listing successfully removed project snapshots.
 - Transient RDS states and application failures re-raise so CloudWatch records Lambda errors.
 - SNS publishes backup status and failure notifications.
 - `rds_instance_id` exposes the stable RDS identifier instead of the provider resource ID.
-- The Terraform AWS and Archive providers are explicitly declared.
+- The Terraform AWS, Archive, and Random providers are explicitly declared.
+- RDS teardown uses an explicit delete timeout and the security group revokes rules before deletion to reduce ENI cleanup failures.
+- Terraform outputs expose the RDS port/security group, Lambda ARN/package hash, Parameter Store ARN, retention setting, and AWS account ID.
 
 ## Future Improvements
 
